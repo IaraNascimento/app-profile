@@ -28,7 +28,58 @@
         <fieldset class="form-section">
           <legend>{{ section.title }}</legend>
 
-          @if (section.type === "services") {
+          @if (section.type === "image") {
+            <div class="image-manager">
+              <div class="image-preview">
+                @if (image) {
+                  <img [src]="image" alt="Foto de perfil" />
+                } @else {
+                  <span class="image-placeholder" aria-hidden="true">✿</span>
+                }
+              </div>
+
+              <div class="image-actions">
+                <p class="section-description">{{ section.description }}</p>
+
+                <div class="image-buttons">
+                  <label
+                    class="button button--primary"
+                    [class.is-disabled]="imageProcessing"
+                  >
+                    {{
+                      imageProcessing
+                        ? "Processando..."
+                        : image
+                          ? "Alterar imagem"
+                          : "Enviar imagem"
+                    }}
+                    <input
+                      type="file"
+                      accept="image/png, image/jpeg, image/webp"
+                      class="visually-hidden"
+                      (change)="onImageSelected($event)"
+                      [disabled]="imageProcessing"
+                    />
+                  </label>
+
+                  @if (image) {
+                    <button
+                      type="button"
+                      class="button button--outline"
+                      (click)="removeImage()"
+                      [disabled]="imageProcessing"
+                    >
+                      Remover imagem
+                    </button>
+                  }
+                </div>
+
+                @if (imageError) {
+                  <small class="field-error">{{ imageError }}</small>
+                }
+              </div>
+            </div>
+          } @else if (section.type === "services") {
             <div class="services-manager">
               <div class="form-field">
                 <label for="serviceInput"> Adicionar serviço </label>
@@ -177,7 +228,7 @@
         <button
           type="submit"
           class="button button--primary button--large"
-          [disabled]="loading || form.invalid"
+          [disabled]="loading || imageProcessing || form.invalid"
         >
           {{ isEditing ? "Salvar alterações" : "Salvar perfil" }}
         </button>

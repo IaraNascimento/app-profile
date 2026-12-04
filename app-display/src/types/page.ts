@@ -19,6 +19,8 @@ export interface Page {
   url: string;
   profession: string;
 
+  image?: string;
+
   services: string[];
 
   showDescription: boolean;

@@ -33,6 +33,15 @@
       var(--card-inner-border-color, $color-border-soft);
     border-radius: $radius-xl;
 
+    .profile__image {
+      width: 140px;
+      height: 140px;
+      object-fit: cover;
+      border: $border-width-default solid
+        var(--card-inner-border-color, $color-border-soft);
+      border-radius: 50%;
+    }
+
     h1 {
       margin: 0;
       color: var(--name-color, $color-text);

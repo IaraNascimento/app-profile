@@ -40,7 +40,23 @@ export class PageFormComponent implements OnInit {
 
   services: string[] = [];
 
+  image = '';
+  imageError = '';
+  imageProcessing = false;
+
+  // A imagem é salva como data URL no próprio documento do Firestore
+  // (limite de 1 MiB por documento), então é redimensionada e comprimida.
+  private readonly imageMaxSize = 400;
+  private readonly imageQuality = 0.85;
+  private readonly imageMaxBytes = 300 * 1024;
+  private readonly imageMaxInputBytes = 10 * 1024 * 1024;
+
   sections: FormSection[] = [
+    {
+      title: 'Foto de perfil',
+      type: 'image',
+      description: 'Formatos aceitos: JPG, PNG ou WEBP (até 10 MB).',
+    },
     {
       title: 'Informações principais',
       type: 'fields',
@@ -332,6 +348,7 @@ export class PageFormComponent implements OnInit {
       });
 
       this.services = [...(page.services ?? [])];
+      this.image = page.image ?? '';
     } catch (error) {
       console.error('Erro ao carregar:', error);
     } finally {
@@ -364,8 +381,99 @@ export class PageFormComponent implements OnInit {
     this.services.splice(index, 1);
   }
 
+  async onImageSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    // Permite selecionar o mesmo arquivo novamente
+    input.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    this.imageError = '';
+
+    if (!file.type.startsWith('image/')) {
+      this.imageError = 'Selecione um arquivo de imagem válido.';
+      return;
+    }
+
+    if (file.size > this.imageMaxInputBytes) {
+      this.imageError = 'A imagem deve ter no máximo 10 MB.';
+      return;
+    }
+
+    this.imageProcessing = true;
+
+    try {
+      const dataUrl = await this.resizeImage(file);
+
+      if (dataUrl.length > this.imageMaxBytes) {
+        this.imageError =
+          'Não foi possível comprimir a imagem o suficiente. Tente outra imagem.';
+        return;
+      }
+
+      this.image = dataUrl;
+    } catch (error) {
+      console.error('Erro ao processar imagem:', error);
+      this.imageError = 'Não foi possível carregar a imagem.';
+    } finally {
+      this.imageProcessing = false;
+    }
+  }
+
+  removeImage(): void {
+    this.image = '';
+    this.imageError = '';
+  }
+
+  private resizeImage(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+
+        const scale = Math.min(
+          1,
+          this.imageMaxSize / Math.max(img.width, img.height),
+        );
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext('2d');
+
+        if (!context) {
+          reject(new Error('CANVAS_NOT_SUPPORTED'));
+          return;
+        }
+
+        // Fundo branco para imagens com transparência (JPEG não tem alfa)
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(img, 0, 0, width, height);
+
+        resolve(canvas.toDataURL('image/jpeg', this.imageQuality));
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('INVALID_IMAGE'));
+      };
+
+      img.src = objectUrl;
+    });
+  }
+
   async save(): Promise<void> {
-    if (this.loading) {
+    if (this.loading || this.imageProcessing) {
       return;
     }
 
@@ -389,6 +497,7 @@ export class PageFormComponent implements OnInit {
       userId: user.uid,
       userName: user.displayName || user.email || 'Usuário desconhecido',
       services: [...this.services],
+      image: this.image,
     };
 
     try {

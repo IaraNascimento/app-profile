@@ -11,7 +11,7 @@ interface FormField {
 
 export interface FormSection {
   title: string;
-  type: 'fields' | 'colors' | 'services';
+  type: 'fields' | 'colors' | 'services' | 'image';
   description?: string;
   fields?: FormField[];
 }

@@ -161,6 +161,13 @@ export function Profile() {
     <main className="profile-container" style={profileStyles}>
       <article className="profile">
         <header className="profile__header">
+          {page.image && (
+            <img
+              className="profile__image"
+              src={page.image}
+              alt={`Foto de ${page.name}`}
+            />
+          )}
           <h1>{page.name}</h1>
           <h2>{page.profession}</h2>
         </header>

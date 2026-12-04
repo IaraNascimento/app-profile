@@ -18,6 +18,8 @@ export interface Page {
   url: string;
   profession: string;
 
+  image?: string;
+
   showTitle: boolean;
   title: string;
 
