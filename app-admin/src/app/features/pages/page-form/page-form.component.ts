@@ -1,9 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
   FormsModule,
   ReactiveFormsModule,
+  ValidatorFn,
   Validators,
 } from '@angular/forms';
 
@@ -16,6 +18,14 @@ import {
 } from '../../../core/services/page.service';
 import { Page } from '../../../core/models/page.model';
 import { FormSection } from '../../../core/models/form-fields';
+import {
+  email,
+  instagram,
+  linkedInUrl,
+  phone,
+  requiredTrimmed,
+  slug,
+} from '../../../core/validators/page-form.validators';
 
 @Component({
   selector: 'app-page-form',
@@ -130,7 +140,7 @@ export class PageFormComponent implements OnInit {
           label: 'Instagram',
           show: 'showInstagram',
           showLabel: 'Mostrar Instagram',
-          placeholder: 'ex: @fulane-silva-sauro',
+          placeholder: 'ex: @fulane.silva.sauro',
           type: 'text',
         },
         {
@@ -225,9 +235,9 @@ export class PageFormComponent implements OnInit {
   );
 
   form = this.fb.nonNullable.group({
-    name: ['', Validators.required],
-    url: ['', Validators.required],
-    profession: ['', Validators.required],
+    name: ['', [requiredTrimmed, Validators.maxLength(100)]],
+    url: ['', [requiredTrimmed, slug, Validators.maxLength(60)]],
+    profession: ['', [requiredTrimmed, Validators.maxLength(100)]],
 
     showDescription: [false],
     description: [''],
@@ -267,6 +277,85 @@ export class PageFormComponent implements OnInit {
       valueColor: ['', this.hexaValidationPattern],
     }),
   });
+
+  // Validações aplicadas apenas quando o campo está marcado para ser exibido,
+  // para que um campo oculto não bloqueie o salvamento.
+  private readonly optionalFieldValidators: Record<
+    string,
+    { show: string; validators: ValidatorFn[] }
+  > = {
+    title: { show: 'showTitle', validators: [Validators.maxLength(150)] },
+    subtitle: { show: 'showSubtitle', validators: [Validators.maxLength(300)] },
+    description: {
+      show: 'showDescription',
+      validators: [Validators.maxLength(2000)],
+    },
+    linkedIn: { show: 'showLinkedIn', validators: [linkedInUrl] },
+    instagram: { show: 'showInstagram', validators: [instagram] },
+    whatsApp: { show: 'showWhatsApp', validators: [phone] },
+    businessPhone: { show: 'showBusinessPhone', validators: [phone] },
+    email: { show: 'showEmail', validators: [email] },
+    address: { show: 'showAddress', validators: [Validators.maxLength(200)] },
+  };
+
+  private readonly patternErrorMessages: Record<string, string> = {
+    slug: 'Use apenas letras minúsculas, números e hífens. Ex.: fulane-silva',
+    email: 'Informe um e-mail válido.',
+    linkedIn:
+      'Informe a URL completa do LinkedIn. Ex.: https://www.linkedin.com/in/fulane/',
+    instagram: 'Informe um usuário válido. Ex.: @fulane.silva',
+    phone: 'Informe um telefone válido com DDD.',
+  };
+
+  constructor() {
+    for (const [key, { show, validators }] of Object.entries(
+      this.optionalFieldValidators,
+    )) {
+      const control = this.form.get(key);
+      const showControl = this.form.get(show);
+
+      if (!control || !showControl) {
+        continue;
+      }
+
+      const sync = (visible: boolean) => {
+        control.setValidators(
+          visible ? [requiredTrimmed, ...validators] : null,
+        );
+        control.updateValueAndValidity();
+      };
+
+      sync(showControl.value === true);
+
+      showControl.valueChanges
+        .pipe(takeUntilDestroyed())
+        .subscribe((visible) => sync(visible === true));
+    }
+  }
+
+  getErrorMessage(controlName: string): string | null {
+    const control = this.form.get(controlName);
+
+    if (!control || !control.touched || !control.errors) {
+      return null;
+    }
+
+    const errors = control.errors;
+
+    if (errors['required']) {
+      return 'Este campo é obrigatório.';
+    }
+
+    if (errors['maxlength']) {
+      return `Máximo de ${errors['maxlength'].requiredLength} caracteres.`;
+    }
+
+    const patternError = Object.keys(errors).find(
+      (key) => this.patternErrorMessages[key],
+    );
+
+    return patternError ? this.patternErrorMessages[patternError] : null;
+  }
 
   isFieldVisible(control: string): boolean {
     return this.form.get(control)?.value === true;

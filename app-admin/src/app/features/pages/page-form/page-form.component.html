@@ -191,10 +191,8 @@
                       />
                     }
 
-                    @if (hasError(field.key, "required")) {
-                      <small class="field-error">
-                        Este campo é obrigatório.
-                      </small>
+                    @if (getErrorMessage(field.key); as message) {
+                      <small class="field-error">{{ message }}</small>
                     }
                   }
                 </div>
